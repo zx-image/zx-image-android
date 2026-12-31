@@ -164,7 +164,7 @@ public class MainActivity extends AppCompatActivity {
         menuProgress = menu.findItem(R.id.progress);
         if (initProcess) {
             initProcess = false;
-            menuProgress.setTitle("");
+            if (menuProgress != null) menuProgress.setTitle("");
             Log.i("onCreateOptionsMenu", "onCreate() done");
         }
         return true;
@@ -616,7 +616,7 @@ public class MainActivity extends AppCompatActivity {
         });
 
         findViewById(R.id.btn_run).setOnClickListener(view -> {
-            menuProgress.setTitle("");
+            if (menuProgress != null) menuProgress.setTitle("");
             {
                 stopCommand();
                 log = "";
@@ -950,7 +950,7 @@ public class MainActivity extends AppCompatActivity {
             }
 
             runOnUiThread(() -> {
-                menuProgress.setTitle(BUSY);
+                if (menuProgress != null) menuProgress.setTitle(BUSY);
                 sendNotification(this, BUSY, false);
             });
             modelName = "Real-ESRGAN-anime";
@@ -999,7 +999,7 @@ public class MainActivity extends AppCompatActivity {
         if (bench_mark_mode) {
             export_one_file = false;
             runOnUiThread(() -> {
-                menuProgress.setTitle(BUSY);
+                if (menuProgress != null) menuProgress.setTitle(BUSY);
                 sendNotification(this, BUSY, false);
             });
         }
@@ -1034,7 +1034,7 @@ public class MainActivity extends AppCompatActivity {
                     runOnUiThread(() -> {
                         logTextView.setText(progressLogHelper.getDisplayText());
                         if (progressLogHelper.hasProgress()) {
-                            menuProgress.setTitle(progressLogHelper.getProgressText());
+                            if (menuProgress != null) menuProgress.setTitle(progressLogHelper.getProgressText());
                         }
                     });
                 }
@@ -1054,7 +1054,7 @@ public class MainActivity extends AppCompatActivity {
 
                     runOnUiThread(() -> {
                         logTextView.setText(finalLog);
-                        menuProgress.setTitle(success ? DONE : ERR);
+                        if (menuProgress != null) menuProgress.setTitle(success ? DONE : ERR);
                         boolean forceShow = !success && notify == 3;
                         sendNotification(MainActivity.this, success ? DONE : ERR, forceShow);
 

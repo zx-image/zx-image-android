@@ -53,12 +53,12 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="v1.0.0-alpha · Foto &amp; Video AI"
+                android:text="v1.0.1-alpha · Foto &amp; Video AI"
                 android:textColor="@color/zx_text_muted"
                 android:textSize="10sp" />
         </LinearLayout>
 
-        <Button
+        <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/btn_setting"
             android:layout_width="wrap_content"
             android:layout_height="36dp"
@@ -169,7 +169,7 @@
                 android:layout_marginTop="14dp"
                 android:orientation="horizontal">
 
-                <Button
+                <androidx.appcompat.widget.AppCompatButton
                     android:id="@+id/btn_open"
                     android:layout_width="0dp"
                     android:layout_height="46dp"
@@ -184,7 +184,7 @@
                     android:textColor="@color/zx_text_ink"
                     android:textSize="13sp" />
 
-                <Button
+                <androidx.appcompat.widget.AppCompatButton
                     android:id="@+id/btn_save"
                     android:layout_width="0dp"
                     android:layout_height="46dp"
@@ -200,7 +200,7 @@
                     android:textSize="13sp" />
             </LinearLayout>
 
-            <Button
+            <androidx.appcompat.widget.AppCompatButton
                 android:id="@+id/btn_run"
                 android:layout_width="match_parent"
                 android:layout_height="50dp"

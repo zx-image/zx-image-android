@@ -16,11 +16,14 @@ import android.widget.Toast;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -158,42 +161,51 @@ public class VideoProcessActivity extends AppCompatActivity {
                 }
                 if (!isRunning) throw new Exception("Dibatalkan");
 
-                String ffmpegBin = new File(getApplicationInfo().nativeLibraryDir, "libffmpeg.so").getAbsolutePath();
-                if (!new File(ffmpegBin).exists()) {
-                    throw new Exception("Engine libffmpeg.so belum ditemukan di build ini. Pastikan ABI arm64-v8a aktif.");
+                String nativeDir = getApplicationInfo().nativeLibraryDir;
+                File ffmpegFile = new File(nativeDir, "libffmpeg.so");
+                if (!ffmpegFile.exists()) {
+                    throw new Exception("Engine libffmpeg.so belum ditemukan di build ini (ABI arm64-v8a).");
                 }
 
-                updateUi("Mengekstrak frame & audio (FFmpeg)...", 15);
-                runCmd(ffmpegBin, "-y", "-i", inputVideo.getAbsolutePath(), "-vn", "-acodec", "copy", audioFile.getAbsolutePath());
-                runCmd(ffmpegBin, "-y", "-i", inputVideo.getAbsolutePath(), new File(inDir, "f_%05d.png").getAbsolutePath());
+                updateUi("Mengekstrak audio & frame (FFmpeg)...", 15);
+                runCmd(nativeDir, null, ffmpegFile.getAbsolutePath(), "-y", "-i", inputVideo.getAbsolutePath(), "-vn", "-acodec", "copy", audioFile.getAbsolutePath());
 
+                CmdResult extractRes = runCmd(nativeDir, null, ffmpegFile.getAbsolutePath(), "-y", "-i", inputVideo.getAbsolutePath(), new File(inDir, "f_%05d.png").getAbsolutePath());
                 File[] frames = inDir.listFiles((dir, name) -> name.endsWith(".png"));
                 if (frames == null || frames.length == 0) {
-                    throw new Exception("Gagal mengekstrak frame dari video.");
+                    String detail = extractRes.lastErrorLine.isEmpty() ? "exit=" + extractRes.exitCode : extractRes.lastErrorLine;
+                    throw new Exception("Gagal mengekstrak frame: " + detail);
                 }
                 Arrays.sort(frames, Comparator.comparing(File::getName));
 
                 File ncnnDir = new File(getFilesDir(), "realsr");
                 File binFile = new File(ncnnDir, modelBin);
                 if (!binFile.exists()) {
-                    throw new Exception("Biner " + modelBin + " belum tersedia di folder assets/realsr.");
+                    throw new Exception("Biner " + modelBin + " belum tersedia. Tambahkan folder assets/realsr dari rilis resmi RealSR-NCNN-Android ke app/src/main/assets/realsr/.");
                 }
 
                 for (int i = 0; i < frames.length; i++) {
                     if (!isRunning) throw new Exception("Dibatalkan");
                     File outFrame = new File(outDir, frames[i].getName());
-                    runCmd(binFile.getAbsolutePath(), "-i", frames[i].getAbsolutePath(), "-o", outFrame.getAbsolutePath(), "-s", String.valueOf(scale));
+                    CmdResult upRes = runCmd(nativeDir, ncnnDir, binFile.getAbsolutePath(), "-i", frames[i].getAbsolutePath(), "-o", outFrame.getAbsolutePath(), "-s", String.valueOf(scale));
+                    if (upRes.exitCode != 0 && !outFrame.exists()) {
+                        throw new Exception("Upscale gagal di frame " + (i + 1) + ": " + upRes.lastErrorLine);
+                    }
                     int p = 20 + (int) (((i + 1) * 65f) / frames.length);
                     updateUi("Upscale frame " + (i + 1) + " / " + frames.length + " (" + modelBin + " " + scale + "x)", p);
                 }
 
                 updateUi("Menggabungkan ulang frame & audio ke MP4...", 90);
+                CmdResult muxRes;
                 if (audioFile.exists() && audioFile.length() > 100L) {
-                    runCmd(ffmpegBin, "-y", "-framerate", "30", "-i", new File(outDir, "f_%05d.png").getAbsolutePath(),
+                    muxRes = runCmd(nativeDir, null, ffmpegFile.getAbsolutePath(), "-y", "-framerate", "30", "-i", new File(outDir, "f_%05d.png").getAbsolutePath(),
                             "-i", audioFile.getAbsolutePath(), "-c:v", "libx264", "-pix_fmt", "yuv420p", "-shortest", outputVideo.getAbsolutePath());
                 } else {
-                    runCmd(ffmpegBin, "-y", "-framerate", "30", "-i", new File(outDir, "f_%05d.png").getAbsolutePath(),
+                    muxRes = runCmd(nativeDir, null, ffmpegFile.getAbsolutePath(), "-y", "-framerate", "30", "-i", new File(outDir, "f_%05d.png").getAbsolutePath(),
                             "-c:v", "libx264", "-pix_fmt", "yuv420p", outputVideo.getAbsolutePath());
+                }
+                if (muxRes.exitCode != 0 || !outputVideo.exists()) {
+                    throw new Exception("Gagal menggabungkan video: " + muxRes.lastErrorLine);
                 }
 
                 MediaScannerConnection.scanFile(this, new String[]{outputVideo.getAbsolutePath()}, null, null);
@@ -208,18 +220,44 @@ public class VideoProcessActivity extends AppCompatActivity {
         });
     }
 
-    private void runCmd(String... cmd) throws Exception {
-        Process p = new ProcessBuilder(cmd).redirectErrorStream(true).start();
-        try (InputStream is = p.getInputStream()) {
-            byte[] buf = new byte[4096];
-            while (is.read(buf) > 0) {
+    private static final class CmdResult {
+        final int exitCode;
+        final String lastErrorLine;
+
+        CmdResult(int exitCode, String lastErrorLine) {
+            this.exitCode = exitCode;
+            this.lastErrorLine = lastErrorLine;
+        }
+    }
+
+    private CmdResult runCmd(String nativeLibDir, File workDir, String... cmd) throws Exception {
+        ProcessBuilder pb = new ProcessBuilder(cmd).redirectErrorStream(true);
+        if (workDir != null && workDir.exists()) {
+            pb.directory(workDir);
+        }
+        Map<String, String> env = pb.environment();
+        String existingLd = env.get("LD_LIBRARY_PATH");
+        String newLd = (existingLd != null && !existingLd.isEmpty())
+                ? nativeLibDir + ":" + existingLd
+                : nativeLibDir;
+        env.put("LD_LIBRARY_PATH", newLd);
+
+        Process p = pb.start();
+        String lastLine = "";
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(p.getInputStream()))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                if (!line.trim().isEmpty()) {
+                    lastLine = line.trim();
+                }
                 if (!isRunning) {
                     p.destroy();
                     throw new Exception("Dibatalkan");
                 }
             }
         }
-        p.waitFor();
+        int code = p.waitFor();
+        return new CmdResult(code, lastLine);
     }
 
     private void updateUi(String text, int progress) {
