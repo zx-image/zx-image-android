@@ -38,7 +38,7 @@ public final class HighResWarningHelper {
             msg.append("• Target resolusi tinggi (").append(outWidth).append("×").append(outHeight).append("): membutuhkan waktu dan memori ekstra.\n");
         }
 
-        msg.append("\nAplikasi tidak membatasi resolusi atau durasi Anda. Disarankan memakai model ringan (skala 2x) jika perangkat terasa panas.");
+        msg.append("\nDisarankan memakai skala 2x jika perangkat terasa panas atau proses terlalu lama.");
 
         new AlertDialog.Builder(context)
                 .setTitle("Peringatan Pemrosesan Berat")

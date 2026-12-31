@@ -55,7 +55,7 @@ public class VideoProcessActivity extends AppCompatActivity {
     private volatile boolean isRunning = false;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
 
-    private final String[] scaleLabels = new String[]{"2x (Cepat)", "3x (Seimbang)", "4x (Tajam / Berat)"};
+    private final String[] scaleLabels = new String[]{"2x (Direkomendasikan)", "3x (Berat)", "4x (Sangat Berat)"};
     private final int[] scaleValues = new int[]{2, 3, 4};
     private final String[] modelLabels = new String[]{
             "realsr-ncnn (models-DF2K · Realistis)",
@@ -126,7 +126,7 @@ public class VideoProcessActivity extends AppCompatActivity {
             srcFps = detectVideoFps(uri);
             String fpsLabel = srcFps > 0f ? String.format(Locale.US, "%.2f FPS", srcFps) : "FPS otomatis";
             tvInfo.setText("Video siap diproses (" + srcWidth + "×" + srcHeight + ")");
-            tvMeta.setText("Durasi: " + durationSec + " detik · " + fpsLabel + " · Tidak ada batas resolusi (peringatan otomatis jika >15 dtk / >2K).");
+            tvMeta.setText("Durasi: " + durationSec + " detik · " + fpsLabel + " · Resolusi asli: " + srcWidth + "×" + srcHeight);
         } catch (Exception e) {
             tvInfo.setText("Video dipilih (metadata gagal dibaca)");
             tvMeta.setText(e.getMessage());
@@ -189,7 +189,11 @@ public class VideoProcessActivity extends AppCompatActivity {
                 updateUi("Mengekstrak audio & frame (FFmpeg)...", 15);
                 runCmd(ldPath, null, ffmpegFile.getAbsolutePath(), "-y", "-i", inputVideo.getAbsolutePath(), "-vn", "-acodec", "copy", audioFile.getAbsolutePath());
 
-                CmdResult extractRes = runCmd(ldPath, null, ffmpegFile.getAbsolutePath(), "-y", "-i", inputVideo.getAbsolutePath(), new File(inDir, "f_%05d.png").getAbsolutePath());
+                CmdResult extractRes = runCmdWithProgress(ldPath, null, line -> {
+                    if (line.contains("frame=")) {
+                        updateUi("Mengekstrak frame (FFmpeg): " + line.substring(line.indexOf("frame=")).split("\\s+q=")[0].trim(), 15);
+                    }
+                }, ffmpegFile.getAbsolutePath(), "-y", "-i", inputVideo.getAbsolutePath(), "-compression_level", "1", new File(inDir, "f_%05d.png").getAbsolutePath());
                 File[] frames = inDir.listFiles((dir, name) -> name.endsWith(".png"));
                 if (frames == null || frames.length == 0) {
                     String detail = extractRes.lastErrorLine.isEmpty() ? "exit=" + extractRes.exitCode : extractRes.lastErrorLine;
@@ -214,18 +218,44 @@ public class VideoProcessActivity extends AppCompatActivity {
                     binFile.setExecutable(true, false);
                 }
 
-                for (int i = 0; i < frames.length; i++) {
-                    if (!isRunning) throw new Exception("Dibatalkan");
-                    File outFrame = new File(outDir, frames[i].getName());
-                    CmdResult upRes = runCmd(ncnnDir.getAbsolutePath(), ncnnDir, binFile.getAbsolutePath(), "-i", frames[i].getAbsolutePath(), "-o", outFrame.getAbsolutePath(), "-s", String.valueOf(scale));
-                    if (upRes.exitCode != 0 || !outFrame.exists() || outFrame.length() < 1024L) {
-                        String detail = upRes.lastErrorLine.isEmpty()
-                                ? "output kosong/rusak (" + outFrame.length() + " B)"
-                                : upRes.lastErrorLine;
-                        throw new Exception("Upscale gagal di frame " + (i + 1) + ": " + detail);
+                updateUi("Menjalankan " + modelBin + " mode folder (" + frames.length + " frame, " + scale + "x)...", 22);
+                CmdResult batchRes = runCmdWithProgress(ncnnDir.getAbsolutePath(), ncnnDir, line -> {
+                    File[] doneNow = outDir.listFiles((dir, name) -> name.endsWith(".png") && new File(dir, name).length() >= 1024L);
+                    int count = doneNow != null ? doneNow.length : 0;
+                    int p = 22 + (int) ((count * 63f) / frames.length);
+                    if (count > 0) {
+                        updateUi("Upscale frame " + count + " / " + frames.length + " (" + modelBin + " " + scale + "x)", p);
                     }
-                    int p = 20 + (int) (((i + 1) * 65f) / frames.length);
-                    updateUi("Upscale frame " + (i + 1) + " / " + frames.length + " (" + modelBin + " " + scale + "x)", p);
+                }, binFile.getAbsolutePath(), "-i", inDir.getAbsolutePath(), "-o", outDir.getAbsolutePath(), "-s", String.valueOf(scale));
+
+                boolean batchOk = batchRes.exitCode == 0;
+                if (batchOk) {
+                    for (File f : frames) {
+                        File outFrame = new File(outDir, f.getName());
+                        if (!outFrame.exists() || outFrame.length() < 1024L) {
+                            batchOk = false;
+                            break;
+                        }
+                    }
+                }
+
+                if (!batchOk) {
+                    for (int i = 0; i < frames.length; i++) {
+                        if (!isRunning) throw new Exception("Dibatalkan");
+                        File outFrame = new File(outDir, frames[i].getName());
+                        if (outFrame.exists() && outFrame.length() >= 1024L) {
+                            continue;
+                        }
+                        CmdResult upRes = runCmd(ncnnDir.getAbsolutePath(), ncnnDir, binFile.getAbsolutePath(), "-i", frames[i].getAbsolutePath(), "-o", outFrame.getAbsolutePath(), "-s", String.valueOf(scale));
+                        if (upRes.exitCode != 0 || !outFrame.exists() || outFrame.length() < 1024L) {
+                            String detail = upRes.lastErrorLine.isEmpty()
+                                    ? "output kosong/rusak (" + outFrame.length() + " B)"
+                                    : upRes.lastErrorLine;
+                            throw new Exception("Upscale gagal di frame " + (i + 1) + ": " + detail);
+                        }
+                        int p = 20 + (int) (((i + 1) * 65f) / frames.length);
+                        updateUi("Upscale frame " + (i + 1) + " / " + frames.length + " (" + modelBin + " " + scale + "x)", p);
+                    }
                 }
 
                 float targetFps = srcFps;
@@ -340,7 +370,15 @@ public class VideoProcessActivity extends AppCompatActivity {
         }
     }
 
+    private interface LineCallback {
+        void onLine(String line);
+    }
+
     private CmdResult runCmd(String ldLibraryPath, File workDir, String... cmd) throws Exception {
+        return runCmdWithProgress(ldLibraryPath, workDir, null, cmd);
+    }
+
+    private CmdResult runCmdWithProgress(String ldLibraryPath, File workDir, LineCallback callback, String... cmd) throws Exception {
         ProcessBuilder pb = new ProcessBuilder(cmd).redirectErrorStream(true);
         if (workDir != null && workDir.exists()) {
             pb.directory(workDir);
@@ -355,8 +393,12 @@ public class VideoProcessActivity extends AppCompatActivity {
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(p.getInputStream()))) {
             String line;
             while ((line = reader.readLine()) != null) {
-                if (!line.trim().isEmpty()) {
-                    lastLine = line.trim();
+                String trimmed = line.trim();
+                if (!trimmed.isEmpty()) {
+                    lastLine = trimmed;
+                    if (callback != null) {
+                        callback.onLine(trimmed);
+                    }
                 }
                 if (!isRunning) {
                     p.destroy();
