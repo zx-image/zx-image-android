@@ -34,6 +34,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public class VideoProcessActivity extends AppCompatActivity {
     private static final int REQ_PICK_VIDEO = 301;
@@ -44,6 +47,7 @@ public class VideoProcessActivity extends AppCompatActivity {
     private ProgressBar progressBar;
     private Spinner spinnerScale;
     private Spinner spinnerModel;
+    private Button btnPick;
     private Button btnStart;
 
     private Uri selectedVideoUri;
@@ -73,7 +77,7 @@ public class VideoProcessActivity extends AppCompatActivity {
         progressBar = findViewById(R.id.pb_video);
         spinnerScale = findViewById(R.id.spinner_video_scale);
         spinnerModel = findViewById(R.id.spinner_video_model);
-        Button btnPick = findViewById(R.id.btn_pick_video);
+        btnPick = findViewById(R.id.btn_pick_video);
         btnStart = findViewById(R.id.btn_start_video);
 
         spinnerScale.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, scaleLabels));
@@ -141,6 +145,7 @@ public class VideoProcessActivity extends AppCompatActivity {
     private void startVideoPipeline(int scale) {
         isRunning = true;
         btnStart.setText("Batalkan Proses");
+        setControlsEnabled(false);
         progressBar.setProgress(0);
 
         final int modelIdx = spinnerModel.getSelectedItemPosition();
@@ -218,15 +223,38 @@ public class VideoProcessActivity extends AppCompatActivity {
                     binFile.setExecutable(true, false);
                 }
 
-                updateUi("Menjalankan " + modelBin + " mode folder (" + frames.length + " frame, " + scale + "x)...", 22);
-                CmdResult batchRes = runCmdWithProgress(ncnnDir.getAbsolutePath(), ncnnDir, line -> {
-                    File[] doneNow = outDir.listFiles((dir, name) -> name.endsWith(".png") && new File(dir, name).length() >= 1024L);
-                    int count = doneNow != null ? doneNow.length : 0;
-                    int p = 22 + (int) ((count * 63f) / frames.length);
+                final long upscaleStartMs = System.currentTimeMillis();
+                final int totalFrames = frames.length;
+                final AtomicBoolean pollingActive = new AtomicBoolean(true);
+                final ScheduledExecutorService poller = Executors.newSingleThreadScheduledExecutor();
+                updateUi("[Folder] Menyiapkan " + modelBin + " (" + totalFrames + " frame, " + scale + "x)...", 22);
+
+                poller.scheduleAtFixedRate(() -> {
+                    if (!pollingActive.get() || !isRunning) return;
+                    int count = countValidPngs(outDir);
+                    int p = 22 + (int) ((count * 63f) / totalFrames);
                     if (count > 0) {
-                        updateUi("Upscale frame " + count + " / " + frames.length + " (" + modelBin + " " + scale + "x)", p);
+                        double elapsedSec = Math.max(0.5, (System.currentTimeMillis() - upscaleStartMs) / 1000.0);
+                        double secPerFrame = elapsedSec / count;
+                        long etaSec = Math.max(0L, Math.round(secPerFrame * (totalFrames - count)));
+                        String msg = String.format(Locale.US,
+                                "[Folder] Frame %d / %d · ~%.1f dtk/frame · Sisa ~%s (%s %dx)",
+                                count, totalFrames, secPerFrame, formatEta(etaSec), modelBin, scale);
+                        updateUi(msg, p);
+                    } else {
+                        long waitSec = Math.max(0L, (System.currentTimeMillis() - upscaleStartMs) / 1000L);
+                        updateUi("[Folder] Memproses frame pertama... (" + waitSec + " dtk · " + modelBin + " " + scale + "x)", 22);
                     }
-                }, binFile.getAbsolutePath(), "-i", inDir.getAbsolutePath(), "-o", outDir.getAbsolutePath(), "-s", String.valueOf(scale));
+                }, 1, 1, TimeUnit.SECONDS);
+
+                CmdResult batchRes;
+                try {
+                    batchRes = runCmd(ncnnDir.getAbsolutePath(), ncnnDir, binFile.getAbsolutePath(),
+                            "-i", inDir.getAbsolutePath(), "-o", outDir.getAbsolutePath(), "-s", String.valueOf(scale));
+                } finally {
+                    pollingActive.set(false);
+                    poller.shutdownNow();
+                }
 
                 boolean batchOk = batchRes.exitCode == 0;
                 if (batchOk) {
@@ -240,21 +268,32 @@ public class VideoProcessActivity extends AppCompatActivity {
                 }
 
                 if (!batchOk) {
-                    for (int i = 0; i < frames.length; i++) {
+                    long fallbackStartMs = System.currentTimeMillis();
+                    int fallbackDone = 0;
+                    for (int i = 0; i < totalFrames; i++) {
                         if (!isRunning) throw new Exception("Dibatalkan");
                         File outFrame = new File(outDir, frames[i].getName());
                         if (outFrame.exists() && outFrame.length() >= 1024L) {
                             continue;
                         }
-                        CmdResult upRes = runCmd(ncnnDir.getAbsolutePath(), ncnnDir, binFile.getAbsolutePath(), "-i", frames[i].getAbsolutePath(), "-o", outFrame.getAbsolutePath(), "-s", String.valueOf(scale));
+                        CmdResult upRes = runCmd(ncnnDir.getAbsolutePath(), ncnnDir, binFile.getAbsolutePath(),
+                                "-i", frames[i].getAbsolutePath(), "-o", outFrame.getAbsolutePath(), "-s", String.valueOf(scale));
                         if (upRes.exitCode != 0 || !outFrame.exists() || outFrame.length() < 1024L) {
                             String detail = upRes.lastErrorLine.isEmpty()
                                     ? "output kosong/rusak (" + outFrame.length() + " B)"
                                     : upRes.lastErrorLine;
-                            throw new Exception("Upscale gagal di frame " + (i + 1) + ": " + detail);
+                            throw new Exception("[Fallback] Upscale gagal di frame " + (i + 1) + ": " + detail);
                         }
-                        int p = 20 + (int) (((i + 1) * 65f) / frames.length);
-                        updateUi("Upscale frame " + (i + 1) + " / " + frames.length + " (" + modelBin + " " + scale + "x)", p);
+                        fallbackDone++;
+                        int currentDone = countValidPngs(outDir);
+                        double elapsedSec = Math.max(0.5, (System.currentTimeMillis() - fallbackStartMs) / 1000.0);
+                        double secPerFrame = elapsedSec / fallbackDone;
+                        long etaSec = Math.max(0L, Math.round(secPerFrame * Math.max(0, totalFrames - currentDone)));
+                        int p = 22 + (int) ((currentDone * 63f) / totalFrames);
+                        String msg = String.format(Locale.US,
+                                "[Fallback] Frame %d / %d · ~%.1f dtk/frame · Sisa ~%s (%s %dx)",
+                                currentDone, totalFrames, secPerFrame, formatEta(etaSec), modelBin, scale);
+                        updateUi(msg, p);
                     }
                 }
 
@@ -287,9 +326,37 @@ public class VideoProcessActivity extends AppCompatActivity {
             } finally {
                 deleteRecursive(workDir);
                 isRunning = false;
-                runOnUiThread(() -> btnStart.setText("Mulai Upscale Video"));
+                runOnUiThread(() -> {
+                    btnStart.setText("Mulai Upscale Video");
+                    setControlsEnabled(true);
+                });
             }
         });
+    }
+
+    private void setControlsEnabled(boolean enabled) {
+        if (spinnerScale != null) spinnerScale.setEnabled(enabled);
+        if (spinnerModel != null) spinnerModel.setEnabled(enabled);
+        if (btnPick != null) btnPick.setEnabled(enabled);
+    }
+
+    private int countValidPngs(File dir) {
+        File[] list = dir.listFiles((d, name) -> name.endsWith(".png") && new File(d, name).length() >= 1024L);
+        return list != null ? list.length : 0;
+    }
+
+    private String formatEta(long totalSec) {
+        if (totalSec < 60L) {
+            return totalSec + " dtk";
+        }
+        long mins = totalSec / 60L;
+        long secs = totalSec % 60L;
+        if (mins < 60L) {
+            return mins + "m " + secs + "d";
+        }
+        long hours = mins / 60L;
+        long remMins = mins % 60L;
+        return hours + "j " + remMins + "m";
     }
 
     private float detectVideoFps(Uri uri) {
