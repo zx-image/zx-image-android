@@ -12,6 +12,24 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Download & extract RealSR NCNN assets
+        run: |
+          APK_URL=$(curl -sL "https://api.github.com/repos/tumuyan/RealSR-NCNN-Android/releases/latest" \
+            | grep -oE '"browser_download_url": *"[^"]*RealSR-NCNN-Android-GUI-armv8a-[^"]*\.apk"' \
+            | head -n 1 \
+            | cut -d'"' -f4)
+          if [ -z "$APK_URL" ]; then
+            echo "Fallback to known 1.13.2 release URL"
+            APK_URL="https://github.com/tumuyan/RealSR-NCNN-Android/releases/download/1.13.2/RealSR-NCNN-Android-GUI-armv8a-1.13.2.apk"
+          fi
+          echo "Downloading: $APK_URL"
+          curl -fL -o /tmp/realsr.apk "$APK_URL"
+          mkdir -p app/src/main
+          unzip -o /tmp/realsr.apk "assets/realsr/*" -d app/src/main/
+          rm -f /tmp/realsr.apk
+          ls -la app/src/main/assets/realsr/
+          du -sh app/src/main/assets/realsr/
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
