@@ -1,6 +1,8 @@
 package com.tumuyan.ncnn.realsr;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.app.AppCompatDelegate;
+import androidx.core.os.LocaleListCompat;
 
 import android.app.Activity;
 import android.content.Intent;
@@ -56,6 +58,7 @@ public class SettingActivity extends AppCompatActivity {
         setContentView(R.layout.activity_setting);
 
         setTitle(getResources().getText(R.string.setting));
+        setupLanguageSpinner();
 
         mySharePerferences = getSharedPreferences("config", Activity.MODE_PRIVATE);
         selectCommand = mySharePerferences.getInt("selectCommand", 0);
@@ -350,4 +353,39 @@ public class SettingActivity extends AppCompatActivity {
         }
         return false;
     }
+
+    private void setupLanguageSpinner() {
+        Spinner spinnerLang = findViewById(R.id.spinner_language);
+        if (spinnerLang == null) return;
+        final String[] langLabels = new String[]{"Ikuti Sistem", "Bahasa Indonesia", "English"};
+        final String[] langTags = new String[]{"", "id", "en"};
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, langLabels);
+        spinnerLang.setAdapter(adapter);
+
+        SharedPreferences prefs = getSharedPreferences("config", Activity.MODE_PRIVATE);
+        int savedIdx = prefs.getInt("app_lang_idx", 0);
+        if (savedIdx < 0 || savedIdx >= langTags.length) savedIdx = 0;
+        spinnerLang.setSelection(savedIdx, false);
+
+        final int initialIdx = savedIdx;
+        spinnerLang.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            private boolean first = true;
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int pos, long id) {
+                if (first) {
+                    first = false;
+                    return;
+                }
+                if (pos == initialIdx && pos == prefs.getInt("app_lang_idx", 0)) return;
+                prefs.edit().putInt("app_lang_idx", pos).apply();
+                LocaleListCompat locales = langTags[pos].isEmpty()
+                        ? LocaleListCompat.getEmptyLocaleList()
+                        : LocaleListCompat.forLanguageTags(langTags[pos]);
+                AppCompatDelegate.setApplicationLocales(locales);
+            }
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) {}
+        });
+    }
+
 }
