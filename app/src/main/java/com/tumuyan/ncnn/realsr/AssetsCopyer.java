@@ -92,6 +92,9 @@ public class AssetsCopyer {
             os.flush();
             os.close();
             os = null;
+            if (file.getParentFile() != null && "realsr".equals(file.getParentFile().getName())) {
+                file.setExecutable(true, false);
+            }
             Log.d(TAG, "copyed file: " + fileName);
         } catch (FileNotFoundException e) {
             // TODO Auto-generated catch block

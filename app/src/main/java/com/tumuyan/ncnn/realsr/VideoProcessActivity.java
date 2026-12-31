@@ -211,7 +211,7 @@ public class VideoProcessActivity extends AppCompatActivity {
                 for (int i = 0; i < frames.length; i++) {
                     if (!isRunning) throw new Exception("Dibatalkan");
                     File outFrame = new File(outDir, frames[i].getName());
-                    CmdResult upRes = runCmd(ldPath, ncnnDir, binFile.getAbsolutePath(), "-i", frames[i].getAbsolutePath(), "-o", outFrame.getAbsolutePath(), "-s", String.valueOf(scale));
+                    CmdResult upRes = runCmd(ncnnDir.getAbsolutePath(), ncnnDir, binFile.getAbsolutePath(), "-i", frames[i].getAbsolutePath(), "-o", outFrame.getAbsolutePath(), "-s", String.valueOf(scale));
                     if (upRes.exitCode != 0 && !outFrame.exists()) {
                         throw new Exception("Upscale gagal di frame " + (i + 1) + ": " + upRes.lastErrorLine);
                     }

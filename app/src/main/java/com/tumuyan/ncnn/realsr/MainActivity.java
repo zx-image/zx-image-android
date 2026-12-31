@@ -826,7 +826,7 @@ public class MainActivity extends AppCompatActivity {
 
             OutputStream os = process.getOutputStream();
             // dir 来自应用缓存目录，参数来源可信；path 为用户文件需转义
-            String cmd = "cd " + dir + "; export LD_LIBRARY_PATH=" + dir
+            String cmd = "cd " + dir + "; chmod +x * 2>/dev/null; export LD_LIBRARY_PATH=" + dir
                     + "; ./magick identify -format \"%T \" " + ShellUtils.escapeShellArgument(path) + " ";
             os.write((cmd + "\n").getBytes());
             os.write("exit\n".getBytes());
