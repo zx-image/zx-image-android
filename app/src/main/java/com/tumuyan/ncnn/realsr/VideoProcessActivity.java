@@ -191,10 +191,21 @@ public class VideoProcessActivity extends AppCompatActivity {
                 }
                 Arrays.sort(frames, Comparator.comparing(File::getName));
 
-                File ncnnDir = new File(getFilesDir(), "realsr");
+                File ncnnDir = new File(getCacheDir(), "realsr");
                 File binFile = new File(ncnnDir, modelBin);
                 if (!binFile.exists()) {
-                    throw new Exception("Biner " + modelBin + " belum tersedia di " + ncnnDir.getAbsolutePath());
+                    updateUi("Menyiapkan biner & model " + modelBin + "...", 18);
+                    AssetsCopyer.releaseAssets(this, "realsr", getCacheDir().getAbsolutePath(), true);
+                }
+                if (!binFile.exists()) {
+                    ncnnDir = new File(getFilesDir(), "realsr");
+                    binFile = new File(ncnnDir, modelBin);
+                }
+                if (!binFile.exists()) {
+                    throw new Exception("Biner " + modelBin + " belum tersedia di cache/realsr.");
+                }
+                if (!binFile.canExecute()) {
+                    binFile.setExecutable(true, false);
                 }
 
                 for (int i = 0; i < frames.length; i++) {
