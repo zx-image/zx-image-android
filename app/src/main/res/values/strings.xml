@@ -214,7 +214,7 @@ Untuk memproses banyak foto sekaligus, buka tab Batch.</string>
     <string name="dir_select_output_prompt">Select output directory for processed images</string>
     <string name="dir_service_error">Service not connected, please retry</string>
     <string name="dir_model_error">Invalid model selection</string>
-    <string name="dir_log_hint">Status & progres batch akan tampil di sini...</string>
+    <string name="dir_log_hint">Status &amp; progres batch akan tampil di sini...</string>
     <string name="dir_log_starting">Processing directory: %s</string>
     <string name="dir_log_output_to">Output directory: %s</string>
     <string name="dir_log_complete">Batch processing completed successfully!</string>
