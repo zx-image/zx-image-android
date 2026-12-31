@@ -72,6 +72,8 @@ public class MainActivity extends AppCompatActivity {
     private android.widget.ImageView bannerView;
     private TextView logTextView;
     private boolean initProcess;
+    private volatile boolean isPhotoRunning = false;
+    private android.widget.Button btnRun;
     private final String galleryPath = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM)
             + File.separator + "RealSR";
     private File outputFile, outputGif, inputFile, titleFile;
@@ -618,7 +620,18 @@ public class MainActivity extends AppCompatActivity {
             checkSaveOutput();
         });
 
-        findViewById(R.id.btn_run).setOnClickListener(view -> {
+        btnRun = findViewById(R.id.btn_run);
+        btnRun.setOnClickListener(view -> {
+            if (isPhotoRunning) {
+                stopCommand();
+                isPhotoRunning = false;
+                btnRun.setText("Proses Sekarang");
+                if (keepScreen) {
+                    logTextView.setKeepScreenOn(false);
+                }
+                logTextView.append("\nProses dibatalkan.");
+                return;
+            }
             if (menuProgress != null) menuProgress.setTitle("");
             {
                 stopCommand();
@@ -953,6 +966,8 @@ public class MainActivity extends AppCompatActivity {
             }
 
             runOnUiThread(() -> {
+                isPhotoRunning = true;
+                if (btnRun != null) btnRun.setText("Batalkan Proses");
                 if (menuProgress != null) menuProgress.setTitle(BUSY);
                 sendNotification(this, BUSY, false);
             });
@@ -1058,6 +1073,8 @@ public class MainActivity extends AppCompatActivity {
                     runOnUiThread(() -> {
                         logTextView.setText(finalLog);
                         if (menuProgress != null) menuProgress.setTitle(success ? DONE : ERR);
+                        isPhotoRunning = false;
+                        if (btnRun != null) btnRun.setText("Proses Sekarang");
                         boolean forceShow = !success && notify == 3;
                         sendNotification(MainActivity.this, success ? DONE : ERR, forceShow);
 
@@ -1118,6 +1135,8 @@ public class MainActivity extends AppCompatActivity {
                 @Override
                 public void onError(String error) {
                     runOnUiThread(() -> {
+                        isPhotoRunning = false;
+                        if (btnRun != null) btnRun.setText("Proses Sekarang");
                         logTextView.append("\nError: " + error);
                         sendNotification(MainActivity.this, ERR, true);
 
