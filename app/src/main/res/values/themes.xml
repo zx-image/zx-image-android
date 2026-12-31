@@ -1,0 +1,15 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <style name="Theme.RealSR" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/zx_accent_white</item>
+        <item name="colorPrimaryVariant">@color/zx_bg_root</item>
+        <item name="colorOnPrimary">@color/zx_bg_root</item>
+        <item name="colorSecondary">@color/zx_bg_chip</item>
+        <item name="colorSecondaryVariant">@color/zx_bg_surface</item>
+        <item name="colorOnSecondary">@color/zx_text_ink</item>
+        <item name="android:windowBackground">@color/zx_bg_root</item>
+        <item name="android:statusBarColor">@color/zx_bg_root</item>
+        <item name="android:navigationBarColor">@color/zx_bg_nav</item>
+        <item name="android:textColorPrimary">@color/zx_text_ink</item>
+        <item name="android:textColorSecondary">@color/zx_text_muted</item>
+    </style>
+</resources>

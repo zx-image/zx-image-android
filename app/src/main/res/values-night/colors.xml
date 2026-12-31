@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="zx_bg_root">#FF0F0F12</color>
+    <color name="zx_bg_surface">#FF1A1A1F</color>
+    <color name="zx_bg_chip">#FF25252C</color>
+    <color name="zx_bg_nav">#FF141418</color>
+    <color name="zx_text_ink">#FFF3F3F6</color>
+    <color name="zx_text_muted">#FF9898A6</color>
+    <color name="zx_accent_white">#FFFFFFFF</color>
+    <color name="zx_accent_ok">#FF6BCB77</color>
+    <color name="zx_accent_warn">#FFE0B45D</color>
+    <color name="zx_accent_err">#FFE05D5D</color>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+    <color name="purple_200">#FFFFFFFF</color>
+    <color name="purple_500">#FF1A1A1F</color>
+    <color name="purple_700">#FF0F0F12</color>
+    <color name="teal_200">#FFFFFFFF</color>
+    <color name="teal_700">#FF25252C</color>
+    <color name="colorTextEditBorder">#FF25252C</color>
+    <color name="colorTextEditBorder2">#FF25252C</color>
+</resources>
