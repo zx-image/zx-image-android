@@ -1,6 +1,8 @@
 package com.tumuyan.ncnn.realsr;
 
 import android.content.Intent;
+import android.media.MediaExtractor;
+import android.media.MediaFormat;
 import android.media.MediaMetadataRetriever;
 import android.media.MediaScannerConnection;
 import android.net.Uri;
@@ -28,6 +30,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -47,16 +50,16 @@ public class VideoProcessActivity extends AppCompatActivity {
     private int srcWidth = 0;
     private int srcHeight = 0;
     private long durationSec = 0L;
+    private long srcDurationMs = 0L;
+    private float srcFps = 0f;
     private volatile boolean isRunning = false;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
 
     private final String[] scaleLabels = new String[]{"2x (Cepat)", "3x (Seimbang)", "4x (Tajam / Berat)"};
     private final int[] scaleValues = new int[]{2, 3, 4};
     private final String[] modelLabels = new String[]{
-            "realsr-ncnn (models-DF2K)",
-            "realcugan-ncnn (models-se)",
-            "waifu2x-ncnn (models-cunet)",
-            "srmd-ncnn (models-srmd)"
+            "realsr-ncnn (models-DF2K · Realistis)",
+            "realcugan-ncnn (models-se · Cepat / Anime)"
     };
 
     @Override
@@ -118,9 +121,12 @@ public class VideoProcessActivity extends AppCompatActivity {
             String d = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
             srcWidth = w != null ? Integer.parseInt(w) : 0;
             srcHeight = h != null ? Integer.parseInt(h) : 0;
-            durationSec = d != null ? (Long.parseLong(d) / 1000L) : 0L;
+            srcDurationMs = d != null ? Long.parseLong(d) : 0L;
+            durationSec = srcDurationMs / 1000L;
+            srcFps = detectVideoFps(uri);
+            String fpsLabel = srcFps > 0f ? String.format(Locale.US, "%.2f FPS", srcFps) : "FPS otomatis";
             tvInfo.setText("Video siap diproses (" + srcWidth + "×" + srcHeight + ")");
-            tvMeta.setText("Durasi: " + durationSec + " detik · Tidak ada batas resolusi (peringatan otomatis jika >15 dtk / >2K).");
+            tvMeta.setText("Durasi: " + durationSec + " detik · " + fpsLabel + " · Tidak ada batas resolusi (peringatan otomatis jika >15 dtk / >2K).");
         } catch (Exception e) {
             tvInfo.setText("Video dipilih (metadata gagal dibaca)");
             tvMeta.setText(e.getMessage());
@@ -138,7 +144,7 @@ public class VideoProcessActivity extends AppCompatActivity {
         progressBar.setProgress(0);
 
         final int modelIdx = spinnerModel.getSelectedItemPosition();
-        final String modelBin = modelIdx == 0 ? "realsr-ncnn" : (modelIdx == 1 ? "realcugan-ncnn" : (modelIdx == 2 ? "waifu2x-ncnn" : "srmd-ncnn"));
+        final String modelBin = modelIdx == 0 ? "realsr-ncnn" : "realcugan-ncnn";
 
         executor.execute(() -> {
             File workDir = new File(getCacheDir(), "zx_video_work");
@@ -212,20 +218,32 @@ public class VideoProcessActivity extends AppCompatActivity {
                     if (!isRunning) throw new Exception("Dibatalkan");
                     File outFrame = new File(outDir, frames[i].getName());
                     CmdResult upRes = runCmd(ncnnDir.getAbsolutePath(), ncnnDir, binFile.getAbsolutePath(), "-i", frames[i].getAbsolutePath(), "-o", outFrame.getAbsolutePath(), "-s", String.valueOf(scale));
-                    if (upRes.exitCode != 0 && !outFrame.exists()) {
-                        throw new Exception("Upscale gagal di frame " + (i + 1) + ": " + upRes.lastErrorLine);
+                    if (upRes.exitCode != 0 || !outFrame.exists() || outFrame.length() < 1024L) {
+                        String detail = upRes.lastErrorLine.isEmpty()
+                                ? "output kosong/rusak (" + outFrame.length() + " B)"
+                                : upRes.lastErrorLine;
+                        throw new Exception("Upscale gagal di frame " + (i + 1) + ": " + detail);
                     }
                     int p = 20 + (int) (((i + 1) * 65f) / frames.length);
                     updateUi("Upscale frame " + (i + 1) + " / " + frames.length + " (" + modelBin + " " + scale + "x)", p);
                 }
 
-                updateUi("Menggabungkan ulang frame & audio ke MP4...", 90);
+                float targetFps = srcFps;
+                if (targetFps <= 0f && srcDurationMs > 0L) {
+                    targetFps = (frames.length * 1000f) / srcDurationMs;
+                }
+                if (targetFps < 1f || targetFps > 120f) {
+                    targetFps = 30f;
+                }
+                String fpsArg = String.format(Locale.US, "%.3f", targetFps);
+
+                updateUi("Menggabungkan ulang frame & audio ke MP4 (" + String.format(Locale.US, "%.2f", targetFps) + " FPS)...", 90);
                 CmdResult muxRes;
                 if (audioFile.exists() && audioFile.length() > 100L) {
-                    muxRes = runCmd(ldPath, null, ffmpegFile.getAbsolutePath(), "-y", "-framerate", "30", "-i", new File(outDir, "f_%05d.png").getAbsolutePath(),
+                    muxRes = runCmd(ldPath, null, ffmpegFile.getAbsolutePath(), "-y", "-framerate", fpsArg, "-i", new File(outDir, "f_%05d.png").getAbsolutePath(),
                             "-i", audioFile.getAbsolutePath(), "-c:v", "libx264", "-pix_fmt", "yuv420p", "-shortest", outputVideo.getAbsolutePath());
                 } else {
-                    muxRes = runCmd(ldPath, null, ffmpegFile.getAbsolutePath(), "-y", "-framerate", "30", "-i", new File(outDir, "f_%05d.png").getAbsolutePath(),
+                    muxRes = runCmd(ldPath, null, ffmpegFile.getAbsolutePath(), "-y", "-framerate", fpsArg, "-i", new File(outDir, "f_%05d.png").getAbsolutePath(),
                             "-c:v", "libx264", "-pix_fmt", "yuv420p", outputVideo.getAbsolutePath());
                 }
                 if (muxRes.exitCode != 0 || !outputVideo.exists()) {
@@ -242,6 +260,31 @@ public class VideoProcessActivity extends AppCompatActivity {
                 runOnUiThread(() -> btnStart.setText("Mulai Upscale Video"));
             }
         });
+    }
+
+    private float detectVideoFps(Uri uri) {
+        MediaExtractor extractor = new MediaExtractor();
+        try {
+            extractor.setDataSource(this, uri, null);
+            for (int i = 0; i < extractor.getTrackCount(); i++) {
+                MediaFormat format = extractor.getTrackFormat(i);
+                String mime = format.getString(MediaFormat.KEY_MIME);
+                if (mime != null && mime.startsWith("video/")) {
+                    if (format.containsKey(MediaFormat.KEY_FRAME_RATE)) {
+                        int fps = format.getInteger(MediaFormat.KEY_FRAME_RATE);
+                        if (fps >= 1 && fps <= 120) return (float) fps;
+                    }
+                    break;
+                }
+            }
+        } catch (Exception ignored) {
+        } finally {
+            try {
+                extractor.release();
+            } catch (Exception ignored) {
+            }
+        }
+        return 0f;
     }
 
     private File resolveFfmpegBinary(String nativeDir) {
