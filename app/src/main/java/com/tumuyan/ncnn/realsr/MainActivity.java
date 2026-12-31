@@ -69,6 +69,7 @@ public class MainActivity extends AppCompatActivity {
     private int selectCommand = 0;
     private String threadCount = "";
     private SubsamplingScaleImageView imageView;
+    private android.widget.ImageView bannerView;
     private TextView logTextView;
     private boolean initProcess;
     private final String galleryPath = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM)
@@ -260,6 +261,7 @@ public class MainActivity extends AppCompatActivity {
                 final File finalfile = new File(dir + finalImageName);
                 if (finalfile.exists() && (!finalfile.isDirectory())) {
                     runOnUiThread(() -> {
+                        if (bannerView != null) bannerView.setVisibility(View.GONE);
                         imageView.setVisibility(View.VISIBLE);
                         imageView.setImage(ImageSource.uri(finalfile.getAbsolutePath()));
                         logTextView.setKeepScreenOn(false);
@@ -497,6 +499,7 @@ public class MainActivity extends AppCompatActivity {
         bindService(serviceIntent, connection, Context.BIND_AUTO_CREATE);
 
         imageView = findViewById(R.id.photo_view);
+        bannerView = findViewById(R.id.zx_home_banner);
         logTextView = findViewById(R.id.tv_log);
         searchView = findViewById(R.id.serarch_view);
 
@@ -530,7 +533,7 @@ public class MainActivity extends AppCompatActivity {
         outputGif = new File(dir, "output.gif");
         inputFile = new File(dir, "input.png");
         titleFile = new File(dir, "img/realsr.png");
-        showImage(titleFile, getString(R.string.default_log));
+        showImage(null, getString(R.string.default_log));
 
         if (version != BuildConfig.VERSION_CODE) {
             // dir 来自应用缓存目录，参数来源可信
@@ -1243,6 +1246,7 @@ public class MainActivity extends AppCompatActivity {
             if (file.exists()) {
                 if (file.isDirectory()) {
                     if (file.listFiles().length > 0) {
+                        if (bannerView != null) bannerView.setVisibility(View.GONE);
                         imageView.setVisibility(View.VISIBLE);
                         imageView.setImage(ImageSource.uri(file.listFiles()[0].getPath()));
                         Log.i("saveInputImage", "finish, directory");
@@ -1252,6 +1256,7 @@ public class MainActivity extends AppCompatActivity {
                     }
                     logTextView.setText(text);
                 } else {
+                    if (bannerView != null) bannerView.setVisibility(View.GONE);
                     imageView.setVisibility(View.VISIBLE);
                     imageView.setImage(ImageSource.uri(path));
                     logTextView.setText(getImageResolation(file, text));
@@ -1273,7 +1278,7 @@ public class MainActivity extends AppCompatActivity {
         if (q.isEmpty())
             return true;
         if (q.equals("help")) {
-            showImage(titleFile, getString(R.string.default_log));
+            showImage(null, getString(R.string.default_log));
         } else if (q.equals("in")) {
             showImage(inputFile, getString(R.string.lr));
         } else if (q.equals("out")) {
@@ -1300,8 +1305,10 @@ public class MainActivity extends AppCompatActivity {
     private void showImage(File file, String info) {
         if (file == null) {
             imageView.setVisibility(View.GONE);
+            if (bannerView != null) bannerView.setVisibility(View.VISIBLE);
             logTextView.setText(info);
         } else if (file.exists() && (!file.isDirectory())) {
+            if (bannerView != null) bannerView.setVisibility(View.GONE);
             imageView.setVisibility(View.VISIBLE);
             imageView.setImage(ImageSource.uri(file.getAbsolutePath()));
             logTextView.setText(getImageResolation(file, info));

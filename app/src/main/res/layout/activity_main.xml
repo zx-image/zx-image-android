@@ -53,7 +53,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="v1.0.7-alpha · Foto &amp; Video AI"
+                android:text="v1.0.8-alpha · Foto &amp; Video AI"
                 android:textColor="@color/zx_text_muted"
                 android:textSize="10sp" />
         </LinearLayout>
@@ -99,6 +99,16 @@
                 android:outlineAmbientShadowColor="@color/black"
                 android:outlineSpotShadowColor="@color/black"
                 android:padding="12dp">
+
+                <ImageView
+                    android:id="@+id/zx_home_banner"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:adjustViewBounds="true"
+                    android:contentDescription="ZX AI Upscaler Banner"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/zx_banner"
+                    android:visibility="visible" />
 
                 <com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView
                     android:id="@+id/photo_view"

@@ -1,54 +1,13 @@
 <resources>
     <string name="app_name">ZX Image</string>
-    <string name="default_log">\n
-        This is a simple Android application that uses Realsr-NCNN, SRMD-NCNN, Real-CUGAN-NCNN, Real-ESRGAN, Waifu2x-NCNN, Anime4kCPP and ImageMagick.
+    <string name="default_log">Selamat datang di ZX Image.
 
-        \nThe application does not collect any private information from your device.
-        \nAdd more models: https://github.com/tumuyan/RealSR-NCNN-Android#add-more-models-to-realsr-ncnn-android-gui
-        \nGithub: https://github.com/tumuyan/RealSR-NCNN-Android
-        \nSponsor: https://afdian.com/a/tumuyan (No additional function will be unlocked)
-        \n
-        \nYou can run these programs:
-        \n1.Super resolution -i input.png -o output.png
-        \n./realsr-ncnn -i input.png -o output.png
-        \n./srmd-ncnn -i input.png -o output.png
-        \n./realcugan-ncnn  -i input.png -o output.png
-        \n./mnnsr-ncnn  -i input.png -o output.png
+1. Tekan Open untuk memilih foto.
+2. Pilih Model AI yang diinginkan.
+3. Tekan Proses Sekarang.
 
-
-        \n\n2.Classical interpolation
-        \n./resize-ncnn -i input.png -o output.png [-m mode] [-n] [-s scale]\n
-        -m mode（nearest/bilinear/bicubic/avir/avir-lancir）\n
-        -n not use ncnn for nearest and bilinear\n
-        -s scale(default=4), could be float without -n\n
-
-        \n\n3.ImageMagick
-        \n./magick input.png -filter filter -resize widthxheight output.png
-        \n./magick input.png -filter filter -resize n% output.png
-        \nfilter could be Box Cubic Hamming Jinc Lanczos Lagrange Mitchell Sinc, etc，intpu ./magick -list filter and see more filter, or visit https://legacy.imagemagick.org/Usage/filter
-
-        \n\n4、Anime4K https://github.com/TianZerL/Anime4KCPP
-        \nIt contains Anime4K 0.9 (not the latest) and ACNet.
-        \nPlease visit the wiki to get more information. https://github.com/TianZerL/Anime4KCPP/wiki/CLI
-
-        \n\n5.Show image/info
-        \n in
-        \n out
-        \n show
-        \n help
-
-        \n\n6.Shell command
-        \nls head cp rm etc.
-     \n\n
-        Tips.
-\n1. Pleas visit https://github.com/tumuyan/RealSR-NCNN-Android#how-to-use-realsr-ncnn-android-gui for more information.
-\n2. The App supports waifu2x, but does not include the model and preset commands.
-If you need to use waifu2x, please download and unzip to get the model and add waifu2x commands in the extra command, such as ./waifu2x-ncnn -i input.png -o output.png -m /sdcard/10086/models-upconv_7_photo (/sdcard/10086/models-upconv_7_photo is the path where the model you placed)
-\n3. You can download other esrgan models and use them yourself.
-https://upscale.wiki/wiki/Model_Database There are many models here, download the .pth models and convert it to ncnn models in Windows. The conversion steps are as follows: download cupscal https://github.com/n00mkrad/cupscale/releases , unzip cupscal, open CupscaleData\bin\pth2ncnn, use pth2ncnn.exe to convert pth files to ncnn file. Rename the models folder with a suffix of models-Real- or models-ESRGAN-, copy the folder to your phone, add add extra commands in the settings Activity and save. Command just like ./realsr-ncnn -i input.png -o output.png -m /sdcard/10086/models-Real-4x-UltraSharp
-(/sdcard/10086/models-Real-4x-UltraSharp is the path to the folder where you save your models)
-\n4. If you get a black result and "vkQueueSubmit failed -4" in log output, please config the tile-size parameter. The default tile-size parameter is 0, the tile-szie will be automatically adjusted according to the remaining memory on the device, up to a maximum of 200-400 depending on the model you selected. User could apply a integer >= 32, for devices with this problem, you can usually set the value 32 to 100.
-    </string>
+Untuk upscale video, buka tab Video di bawah.
+Untuk memproses banyak foto sekaligus, buka tab Batch.</string>
     <string name="input_command">Input console command, for example: ./realsr-ncnn -i input.png -o output.png</string>
     <string name="open">Open</string>
     <string name="run">Run</string>
